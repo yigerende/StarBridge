@@ -122,8 +122,8 @@
     {
       "path": "internal/store/refund_recovery.go",
       "source_sha256": "a726c1f1912a79d0adc885df45c52d10990acea87d07b27e8da95be1b9422963",
-      "sha256": "4091b5181a0ee7a694679e840df5f5a37a2c9460badce536148f0aa57c34f060",
-      "adaptation": "After original lease fencing, mark explicitly attributed child transport failures for cooldown and next-attempt proxy selection; existing phase, retry budgets and unknown-submission verification remain authoritative. Authorized resource recovery repair (2026-11-12): dedicated mother proxy, capacity guard, durable cleanup/cooldown, optional pre-service personal plan observation and isolated tests. See docs/refund-resource-recovery.md.; 2026-11-12 authorized account termination admission limit/settings; execution and retry behavior preserved.; 2026-11-14 encrypted mother Session editing and confirmed-cleanup failure protection with target-email terminal-order restrictions; 2026-11-25 login-only 403 same-provider session renewal with durable order binding and existing retry budgets; original runtime/worker unchanged. See docs/refund-login-session-retry.md.; 2026-11-28 final personal-plan verification and bounded settlement/cleanup."
+      "sha256": "8644392507675fd3253daa5b30e5ed05dd5215dd4c994c155331ca052deb30ed",
+      "adaptation": "After original lease fencing, mark explicitly attributed child transport failures for cooldown and next-attempt proxy selection; existing phase, retry budgets and unknown-submission verification remain authoritative. Authorized resource recovery repair (2026-11-12): dedicated mother proxy, capacity guard, durable cleanup/cooldown, optional pre-service personal plan observation and isolated tests. See docs/refund-resource-recovery.md.; 2026-11-12 authorized account termination admission limit/settings; execution and retry behavior preserved.; 2026-11-14 encrypted mother Session editing and confirmed-cleanup failure protection with target-email terminal-order restrictions; 2026-11-25 login-only 403 same-provider session renewal with durable order binding and existing retry budgets; original runtime/worker unchanged. See docs/refund-login-session-retry.md.; 2026-11-28 final personal-plan verification and bounded settlement/cleanup.; 2026-12-02 neutral login-session retry label for phone-verification failures sharing the existing 403 recovery path."
     },
     {
       "path": "internal/store/refund_settings.go",
@@ -372,8 +372,8 @@
     {
       "path": "integration/runner.py",
       "source_sha256": null,
-      "sha256": "e1a36a363857a709a8dba05076696ab95b22e7495dcf1ea82288aeb018a37cbf",
-      "adaptation": "StarBridge child transport boundary; login-only 403 same-provider session renewal persisted before retry and reused by later steps. 2026-11-26 response markers/reasons no longer veto permitted login 403 retries; original runtime/worker unchanged."
+      "sha256": "c079a832ae423931184057233cc93f3c06106d9660a771e296a5b7ac6d5730c6",
+      "adaptation": "StarBridge child transport boundary; login-only 403 same-provider session renewal persisted before retry and reused by later steps. 2026-11-26 response markers/reasons no longer veto permitted login 403 retries; original runtime/worker unchanged. 2026-12-02 phone_verification_skipped reuses the same bounded login/session retry, preserving original HTTP status and evidence."
     },
     {
       "path": "integration/test_runner.py",

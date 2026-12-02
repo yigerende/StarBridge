@@ -76,7 +76,7 @@ type RefundDiagnostic struct {
 }
 
 var recoveryReasons = map[string]string{
-	"login_proxy_session_failed":   "登录连接返回403",
+	"login_proxy_session_failed":   "登录会话未完成，等待重新登录",
 	"mother_capacity":              "母号席位不足，等待清理",
 	"export_verification_required": "提交响应需核验实际结果，不重复提交",
 	"fallback_paid_unconfirmed":    "个人套餐仍为付费，继续核验，不重新提交",

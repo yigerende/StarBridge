@@ -5,6 +5,7 @@ from unittest.mock import Mock
 
 import runner
 from test_runner import job, ProxyFlow
+from test_password_login import PasswordOfferProxy
 
 
 class LoginSessionTests(unittest.TestCase):
@@ -53,7 +54,7 @@ class LoginSessionTests(unittest.TestCase):
     def error(self, status=403, code="chatgpt_authorize_failed", retryable=True):
         return runner.core.upstream.LoginFlowError("fixture", code=code, status=status, retryable=retryable)
 
-    def run_login(self, task, failures, *, markers=None, headers=None, ack_error=False, export_error=None):
+    def run_login(self, task, failures, *, markers=None, headers=None, ack_error=False, export_error=None, last_status=403):
         attempts, events, flows = [], [], []
         sleep, mother = Mock(), Mock()
 
@@ -66,7 +67,7 @@ class LoginSessionTests(unittest.TestCase):
         def factory(_, payload):
             index = len(attempts)
             attempts.append(payload["proxy"])
-            flow = Mock(last_stage="oauth_authorize", last_status=403,
+            flow = Mock(last_stage="oauth_authorize", last_status=last_status,
                         first_failed_request={"body_markers": markers or [], "headers": headers or {}}, _login_step_evidence=None)
             flow.login.side_effect = failures[index] if index < len(failures) else None
             flow.login.return_value = {"access_token": "fixture"}
@@ -174,6 +175,67 @@ class LoginSessionTests(unittest.TestCase):
         self.assertEqual(result["code"], "login_proxy_session_failed")
         self.assertEqual(result["evidence"]["proxy_http_status"], 403)
         self.assertNotIn("child_proxy_network_failure", [m for m, _ in events])
+
+    def phone_error(self):
+        return self.error(0, "phone_verification_skipped", False)
+
+    def test_phone_after_password_or_mfa_uses_scheduled_retry_with_original_evidence(self):
+        for stage in ("password", "mfa"):
+            with self.subTest(stage=stage):
+                task, events = self.task(), []
+                task["settings"].update(query_personal_plan=False)
+                with PasswordOfferProxy(task) as fixture:
+                    reply = fixture.reply
+                    def phone_reply(role, method, url, headers, raw):
+                        response = reply(role, method, url, headers, raw)
+                        if url.path == f"/api/accounts/{stage}/verify":
+                            return 200, {"page": {"type": "phone_verification"}}, {}
+                        return response
+                    fixture.reply = phone_reply
+                    result = runner.execute(task, checkpoint=lambda method, *args: events.append(method))
+                    self.assertFalse(fixture.errors)
+                    self.assertFalse(any("export_and_deactivate" in p for _, _, p, *_ in fixture.records))
+                self.assertEqual(result["code"], "login_proxy_session_failed")
+                self.assertTrue(result["retryable"])
+                self.assertEqual(result["http_status"], 200)
+                self.assertEqual(result["evidence"]["reason"], "phone_verification_skipped")
+                self.assertEqual(events.count("login"), 1)
+                self.assertNotIn("child_proxy_network_failure", events)
+
+    def test_phone_local_retry_persists_new_session_before_success(self):
+        task = self.task(False)
+        result, attempts, events, flows, sleep, mother = self.run_login(task, [self.phone_error()], last_status=200)
+        self.assertTrue(result["ok"])
+        self.assertEqual(len(set(attempts)), 2)
+        renewals = [p for m, p in events if m == "child_login_session_retry"]
+        self.assertEqual(len(renewals), 1)
+        self.assertEqual(renewals[0]["diagnostic"]["evidence"]["reason"], "phone_verification_skipped")
+        self.assertEqual(renewals[0]["diagnostic"]["http_status"], 200)
+        self.assertEqual(task["child_proxy"], attempts[-1])
+        flows[0].submit_export.assert_not_called()
+        flows[1].submit_export.assert_called_once()
+        sleep.assert_called_once_with(5)
+        mother.invite.assert_not_called()
+        self.assertNotIn("child_proxy_network_failure", [m for m, _ in events])
+
+    def test_phone_local_retry_respects_budget_and_ack_failure(self):
+        for ack_error in (False, True):
+            with self.subTest(ack_error=ack_error):
+                result, attempts, events, flows, sleep, _ = self.run_login(
+                    self.task(False), [self.phone_error()] * 3, ack_error=ack_error, last_status=200)
+                self.assertFalse(result["ok"])
+                self.assertEqual(len(set(attempts)), 1 if ack_error else 3)
+                self.assertEqual([m for m, _ in events].count("child_login_session_retry"), 1 if ack_error else 2)
+                self.assertEqual(sleep.call_count, 1 if ack_error else 2)
+                self.assertEqual(result["code"], "protocol_failed" if ack_error else "login_proxy_session_failed")
+                for flow in flows:
+                    flow.submit_export.assert_not_called()
+
+    def test_phone_error_outside_login_does_not_start_session_retry(self):
+        result, attempts, events, _, _, _ = self.run_login(self.task(), [], export_error=self.phone_error())
+        self.assertNotEqual(result["code"], "login_proxy_session_failed")
+        self.assertEqual(len(attempts), 1)
+        self.assertNotIn("child_login_session_retry", [m for m, _ in events])
 
 
 if __name__ == "__main__":

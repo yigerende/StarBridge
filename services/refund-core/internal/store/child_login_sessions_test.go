@@ -11,6 +11,11 @@ func loginSession403() RefundDiagnostic {
 		Evidence: &RefundEvidence{Side: "child", Stage: "authorize", Reason: "unknown_error", Exception: "LoginFlowError", BodyKind: "html", Challenge: true}}
 }
 
+func loginSessionPhone() RefundDiagnostic {
+	return RefundDiagnostic{Code: "login_proxy_session_failed", HTTPStatus: 200, Retryable: true,
+		Evidence: &RefundEvidence{Side: "child", Stage: "mfa_verify", Reason: "phone_verification_skipped", Exception: "LoginFlowError"}}
+}
+
 func loginSessionFixture(t *testing.T, vendor string) (*Store, string, string, *RefundJob) {
 	t.Helper()
 	s, a, u := fixture(t)
@@ -39,13 +44,22 @@ func sessionCount(t *testing.T, s *Store, id string) int {
 }
 
 func TestLogin403RenewalKeepsProviderBudgetDelayAndBinding(t *testing.T) {
+	testLoginSessionRenewalPolicy(t, loginSession403())
+}
+
+func TestPhoneLoginRenewalKeepsProviderBudgetDelayAndBinding(t *testing.T) {
+	testLoginSessionRenewalPolicy(t, loginSessionPhone())
+}
+
+func testLoginSessionRenewalPolicy(t *testing.T, diagnostic RefundDiagnostic) {
+	t.Helper()
 	for _, vendor := range []string{"iproyal", "cliproxy", "1024proxy", "711proxy"} {
 		t.Run(vendor, func(t *testing.T) {
 			s, _, u, j := loginSessionFixture(t, vendor)
 			proxy, mother := j.DiagnosticContext.ChildProxyID, j.Mother.ID
 			for attempt := 0; attempt < 2; attempt++ {
 				previous := j.ChildProxy
-				if err := s.FinishRefundAttempt(testctx, j, loginSession403()); err != nil {
+				if err := s.FinishRefundAttempt(testctx, j, diagnostic); err != nil {
 					t.Fatal(err)
 				}
 				var delay float64
@@ -73,7 +87,7 @@ func TestLogin403RenewalKeepsProviderBudgetDelayAndBinding(t *testing.T) {
 				balance(t, s, u, 10000, 1000)
 			}
 			// Exhaustion schedules cleanup, without generating a fourth binding.
-			if err := s.FinishRefundAttempt(testctx, j, loginSession403()); err != nil {
+			if err := s.FinishRefundAttempt(testctx, j, diagnostic); err != nil {
 				t.Fatal(err)
 			}
 			if n := sessionCount(t, s, j.ID); n != 3 {
@@ -84,6 +98,15 @@ func TestLogin403RenewalKeepsProviderBudgetDelayAndBinding(t *testing.T) {
 }
 
 func TestLogin403ConcurrentFinishAndRestartOnlyRenewOnce(t *testing.T) {
+	testLoginSessionConcurrentFinish(t, loginSession403())
+}
+
+func TestPhoneLoginConcurrentFinishAndRestartOnlyRenewOnce(t *testing.T) {
+	testLoginSessionConcurrentFinish(t, loginSessionPhone())
+}
+
+func testLoginSessionConcurrentFinish(t *testing.T, diagnostic RefundDiagnostic) {
+	t.Helper()
 	s, a, _, j := loginSessionFixture(t, "iproyal")
 	var wg sync.WaitGroup
 	for i := 0; i < 16; i++ {
@@ -91,7 +114,7 @@ func TestLogin403ConcurrentFinishAndRestartOnlyRenewOnce(t *testing.T) {
 		copyJob := *j
 		go func() {
 			defer wg.Done()
-			if err := s.FinishRefundAttempt(testctx, &copyJob, loginSession403()); err != nil {
+			if err := s.FinishRefundAttempt(testctx, &copyJob, diagnostic); err != nil {
 				t.Error(err)
 			}
 		}()
@@ -122,9 +145,17 @@ func TestLogin403ConcurrentFinishAndRestartOnlyRenewOnce(t *testing.T) {
 }
 
 func TestLocalLoginRenewalCheckpointIsFencedIdempotentAndPersistent(t *testing.T) {
+	testLoginSessionCheckpoint(t, loginSession403())
+}
+
+func TestPhoneLoginRenewalCheckpointIsFencedIdempotentAndPersistent(t *testing.T) {
+	testLoginSessionCheckpoint(t, loginSessionPhone())
+}
+
+func testLoginSessionCheckpoint(t *testing.T, d RefundDiagnostic) {
+	t.Helper()
 	s, _, _, j := loginSessionFixture(t, "711proxy")
 	previous := j.ChildProxySessionRef
-	d := loginSession403()
 	c := Checkpoint{Method: "child_login_session_retry", Diagnostic: &d, ChildProxyPreviousRef: previous, ChildProxyNextRef: "87654321"}
 	for i := 0; i < 2; i++ {
 		if err := s.RefundCheckpoint(testctx, j, c); err != nil {
@@ -141,6 +172,32 @@ func TestLocalLoginRenewalCheckpointIsFencedIdempotentAndPersistent(t *testing.T
 	}
 	if sessionCount(t, s, j.ID) != 2 {
 		t.Fatal("stale worker changed session")
+	}
+}
+
+func TestPhoneLoginSessionRequiresExactPreSubmissionFailure(t *testing.T) {
+	if !childLoginSessionFailure("login", loginSessionPhone()) {
+		t.Fatal("phone login failure did not enter session recovery")
+	}
+	for _, step := range []string{"submitting", "accepted", "removing", "ready", "fallback_login"} {
+		if childLoginSessionFailure(step, loginSessionPhone()) {
+			t.Fatal("other phase accepted", step)
+		}
+	}
+	for _, change := range []func(*RefundDiagnostic){
+		func(d *RefundDiagnostic) { d.Code = "login_failed" },
+		func(d *RefundDiagnostic) { d.Retryable = false },
+		func(d *RefundDiagnostic) { d.Evidence.Side = "mother" },
+		func(d *RefundDiagnostic) { d.Evidence.Stage = "fallback_login" },
+		func(d *RefundDiagnostic) { d.Evidence.Stage = "export" },
+		func(d *RefundDiagnostic) { d.Evidence.Reason = "passkey_or_challenge" },
+		func(d *RefundDiagnostic) { d.Evidence.Reason = "incorrect_password" },
+	} {
+		d := loginSessionPhone()
+		change(&d)
+		if childLoginSessionFailure("login", d) {
+			t.Fatal("unrelated failure accepted", d)
+		}
 	}
 }
 

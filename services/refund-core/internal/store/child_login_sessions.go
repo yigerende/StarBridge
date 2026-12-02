@@ -17,7 +17,7 @@ func childLoginSessionFailure(step string, d RefundDiagnostic) bool {
 	d = d.Sanitized()
 	e := d.Evidence
 	return step == "login" && d.Code == "login_proxy_session_failed" && d.Retryable && e != nil &&
-		e.Side == "child" && (d.HTTPStatus == 403 || e.ProxyHTTPStatus == 403) &&
+		e.Side == "child" && (d.HTTPStatus == 403 || e.ProxyHTTPStatus == 403 || e.Reason == "phone_verification_skipped") &&
 		oneOf(e.Stage, "login", "csrf", "signin", "authorize", "identifier", "auth_session_read", "password", "mfa_challenge", "mfa_verify", "workspace", "callback", "session")
 }
 
@@ -86,7 +86,7 @@ func (s *Store) refreshChildLoginSession(ctx context.Context, tx pgx.Tx, j *Refu
 	if err != nil {
 		return false, err
 	}
-	if _, err = tx.Exec(ctx, "INSERT INTO refund_events(refund_id,message,internal) VALUES($1,'登录返回403，已重新生成当前子号代理会话，按原间隔重试。',true)", j.ID); err != nil {
+	if _, err = tx.Exec(ctx, "INSERT INTO refund_events(refund_id,message,internal) VALUES($1,'登录未完成，已重新生成当前子号代理会话，按原间隔重试。',true)", j.ID); err != nil {
 		return false, err
 	}
 	j.ChildProxy, j.ChildProxyVendor, j.ChildProxySessionRef = endpoint, vendor, next
