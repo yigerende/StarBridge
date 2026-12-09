@@ -10,6 +10,8 @@ NETWORK_ERRORS = {'timeout', 'proxy_connect', 'dns', 'connection', 'network_erro
 
 
 def can_start(order_id):
+    from .service_controls import enabled
+    if not enabled('subscription'): return False
     row = db.one('SELECT o.status,o.deleted_at,s.paid_at,s.payment_submit_started_at FROM orders o '
                  'JOIN subscription_runs s ON s.order_id=o.id WHERE o.id=$1', order_id)
     if not row or row['deleted_at'] is not None or row['status'] != 'processing' or row['paid_at']:

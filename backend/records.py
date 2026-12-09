@@ -11,7 +11,7 @@ from . import payment_trace, order_timing, subscription_messages
 from .features import capabilities, project_user
 from .email_auth import security_config, mail_ready
 from .branding import public_site
-from . import regions
+from . import regions, service_controls
 
 public_router=APIRouter(prefix='/api')
 router=APIRouter(prefix='/api',dependencies=[Depends(member)])
@@ -77,7 +77,7 @@ def public():
     connected=cfg.get('enabled') is True and flow in ('gener_direct_pay','cslive_go_direct_pay','cslive_full_go')
     flags=capabilities()
     products=visible_products(db.all('SELECT * FROM products WHERE enabled ORDER BY sort'),flow) if any(flags[k] for k in ('subscribe','links','membership')) else []
-    return {'registration_enabled':registration_enabled(),'site':public_site(),'features':flags,'security':dict(security_config(),password_reset_available=mail_ready()),'products':products,'announcements':db.all(ANN+' AND login_visible ORDER BY sort,created_at DESC'),'checkout_connected':connected and flags['links'],'payment_connected':connected and flags['subscribe'],'subscription_flow':flow if connected and (flags['subscribe'] or flags['links']) else '','countries':regions.enabled(flow),'default_country':regions.default_country(flow),'tiers':config('tiers') if flags['membership'] else {}}
+    return {'registration_enabled':registration_enabled() and service_controls.enabled('registration'),'site':public_site(),'features':flags,'security':dict(security_config(),password_reset_available=mail_ready()),'products':products,'announcements':db.all(ANN+' AND login_visible ORDER BY sort,created_at DESC'),'checkout_connected':connected and flags['links'] and service_controls.enabled('subscription'),'payment_connected':connected and flags['subscribe'] and service_controls.enabled('subscription'),'subscription_flow':flow if connected and (flags['subscribe'] or flags['links']) else '','countries':regions.enabled(flow),'default_country':regions.default_country(flow),'tiers':config('tiers') if flags['membership'] else {}}
 
 
 @router.get('/overview')
@@ -233,7 +233,7 @@ def catalog(request:Request):
         p['member_fee']=fee_for(m,p['fee'],p['id']);p['price_source']=fee_source(m,p['id']);p['membership_eligible']=membership_eligible(m,p['id']);p['id']=public_id(p['id'])
     countries=regions.enabled(cfg.get('subscription_flow'))
     flags=capabilities(current(request))
-    return {'items':products,'membership':m if flags['membership'] else None,'unit':'cent_R','countries':countries,'payment_connected':flags['subscribe'] and cfg.get('enabled') is True and cfg.get('subscription_flow') in ('gener_direct_pay','cslive_go_direct_pay','cslive_full_go')}
+    return {'items':products,'membership':m if flags['membership'] else None,'unit':'cent_R','countries':countries,'payment_connected':service_controls.enabled('subscription') and flags['subscribe'] and cfg.get('enabled') is True and cfg.get('subscription_flow') in ('gener_direct_pay','cslive_go_direct_pay','cslive_full_go')}
 
 
 @admin_router.get('/overview')

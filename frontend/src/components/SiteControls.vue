@@ -4,6 +4,7 @@ import {Save,Mail,Send,LoaderCircle,RefreshCw,ShieldCheck,SlidersHorizontal} fro
 import {api,date,notify,type Row} from '../lib'
 import {rememberList,toggleSort} from '../listState'
 import ListPager from './ListPager.vue'
+import ServiceControls from './ServiceControls.vue'
 import SortHeader from './SortHeader.vue'
 const props=defineProps<{group:string;value:Row}>(),emit=defineEmits<{saved:[]}>()
 const form=ref<Row>({}),domains=ref(''),busy=ref(false),error=ref(''),testEmail=ref(''),sending=ref(false),testResult=ref(''),logs=ref<Row[]>([]),logError=ref(''),logLoading=ref(false),page=ref(1),total=ref(0)
@@ -46,6 +47,7 @@ onMounted(()=>{if(props.group==='mail')void loadLogs()})
  <div class="site-controls">
   <div class="control-heading"><component :is="group==='mail'?Mail:group==='security'?ShieldCheck:SlidersHorizontal" :size="23"/><div><h2>{{title}}</h2><p>{{group==='features'?'选择客户可以使用的服务，保存后立即生效。':group==='security'?'管理自主注册与邮箱身份验证。':'连接邮件服务，用于注册验证和找回密码。'}}</p></div></div>
   <div v-if="error" class="alert danger" role="alert">{{error}}</div>
+  <ServiceControls v-if="group==='features'"/>
   <form @submit.prevent="save">
    <template v-if="group==='features'">
     <div class="callout">关闭后，用户菜单、页面入口及对应 API 同时停用；管理员进入用户端也遵循这些开关。运营管理接口和已受理任务不受影响，会员计费权益继续按原规则执行。注册、订阅、代退独立控制。</div>

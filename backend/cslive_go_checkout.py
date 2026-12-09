@@ -6,6 +6,7 @@
 - 代理 session：复用 subscription_cslive_go._acquire_order_proxy 结果，透传给 Go
 """
 from __future__ import annotations
+from . import service_execution
 
 import json
 import logging
@@ -167,7 +168,7 @@ def create_checkout(
                 completed = run(args, session_json, cwd=str(executable.parent), environment=environment,
                                 timeout=timeout_sec, save=save_credentials)
             else:
-                completed = subprocess.run(
+                completed = service_execution.run(
                     args,
                     input=session_json.encode('utf-8'),
                     stdout=subprocess.PIPE,

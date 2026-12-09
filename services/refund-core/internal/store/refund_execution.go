@@ -40,6 +40,9 @@ type RefundJob struct {
 // ClaimRefund serializes allocation in the database, not in process memory.
 // Reservations stay exclusive during bounded recovery; final release ends them.
 func (s *Store) ClaimRefund(ctx context.Context) (*RefundJob, error) {
+	if !s.RefundServiceOpen(ctx) {
+		return nil, nil
+	}
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -247,6 +250,9 @@ func (s *Store) ClaimRefund(ctx context.Context) (*RefundJob, error) {
 	return job, nil
 }
 func (s *Store) RenewRefundLease(ctx context.Context, j *RefundJob) error {
+	if !s.RefundServiceOpen(ctx) {
+		return ErrState
+	}
 	tag, err := s.Pool.Exec(ctx, "UPDATE refund_execution SET lease_until=now()+interval '90 seconds' WHERE refund_id=$1 AND lease_token=$2 AND lease_until>now() AND NOT released", j.ID, j.LeaseToken)
 	if err == nil && tag.RowsAffected() != 1 {
 		return ErrState
@@ -274,6 +280,12 @@ type Checkpoint struct {
 // Every upstream mutation is preceded by a committed checkpoint. Accepted facts
 // are written even if a lease expired, but cannot revive a released/other job.
 func (s *Store) RefundCheckpoint(ctx context.Context, j *RefundJob, c Checkpoint) error {
+	if !s.RefundServiceOpen(ctx) {
+		if c.Method == "merge_v2_accepted" && c.Diagnostic != nil {
+			_, _ = s.Pool.Exec(ctx, "INSERT INTO refund_execution_diagnostics(refund_id,diagnostic) VALUES($1,$2)", j.ID, c.Diagnostic.Sanitized())
+		}
+		return ErrState
+	}
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -573,6 +585,9 @@ func (s *Store) RefundNeedsAttention(ctx context.Context, j *RefundJob, message 
 }
 
 func (s *Store) ResumeRefund(ctx context.Context, actor, id, action, note string) error {
+	if !s.RefundServiceOpen(ctx) {
+		return ErrSubmissionPaused
+	}
 	note = strings.TrimSpace(note)
 	if len(note) < 5 || len(note) > 500 {
 		return invalid("请填写处理原因（5～500字节）")

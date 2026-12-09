@@ -129,3 +129,12 @@ BEGIN
 END $$;
 CREATE TRIGGER platform_partner_settlement AFTER UPDATE OF charged ON platform_orders
  FOR EACH ROW EXECUTE FUNCTION platform_partner_settle();
+
+DO $guards$ BEGIN
+ IF to_regclass('service_controls') IS NOT NULL THEN
+  DROP TRIGGER IF EXISTS service_admission ON platform_orders;
+  CREATE TRIGGER service_admission BEFORE INSERT ON platform_orders FOR EACH ROW EXECUTE FUNCTION service_admission_guard('registration');
+  DROP TRIGGER IF EXISTS service_terminal ON platform_orders;
+  CREATE TRIGGER service_terminal BEFORE UPDATE ON platform_orders FOR EACH ROW EXECUTE FUNCTION service_terminal_guard('registration');
+ END IF;
+END $guards$;

@@ -99,6 +99,8 @@ async def call(action,actor='',**value):
 
 def pricing(user):
     cfg=db.one('SELECT accepting,service_fee,enabled FROM refund_settings WHERE id')
+    from .service_controls import enabled
+    if not enabled('refund'): cfg.update(accepting=False,enabled=False)
     m=membership.membership_for(user['id'])
     fee=membership.fee_for(m,cfg['service_fee'],'refund')
     return {'standard':cfg['service_fee'],'fee':fee,'saved':max(0,cfg['service_fee']-fee),

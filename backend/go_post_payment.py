@@ -1,3 +1,4 @@
+from . import service_execution
 """Pipe-only Go post-payment adapter for gener_direct_pay; never pays an order."""
 from contextlib import contextmanager
 from copy import deepcopy
@@ -188,7 +189,7 @@ def execute(cp, save, *, operation='finish'):
         payload = {'operation': operation, 'state': cp, 'proxy': endpoint,
                    'proxy_expires_at': cp['proxy_expires_at']}
         flags = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
-        process = subprocess.Popen([str(executable)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        process = service_execution.popen([str(executable)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                    stderr=subprocess.DEVNULL, cwd=ROOT, creationflags=flags)
         messages = Queue()
         def read():

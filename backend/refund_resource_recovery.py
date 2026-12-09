@@ -137,6 +137,8 @@ def run(t):
     try:
         with lease(t['mother_id'], t['team_id']) as (m, token, beat, at, proxy):
             def heartbeat():
+                from .service_controls import enabled
+                require(enabled('refund'), '代退业务已关闭，清理执行已暂停', 409)
                 beat()
                 require(db.execute("UPDATE refund_resource_tasks SET lease_until=now()+interval '90 seconds' WHERE id=$1 AND lease_token=$2 AND lease_until>now()", t['id'], t['lease_token']), '清理任务租约已失效', 409)
             cap, members, invites = snapshot(t['team_id'], at, proxy, heartbeat)
@@ -224,6 +226,8 @@ def probe_health():
 
 
 def tick():
+    from .service_controls import enabled
+    if not enabled('refund'): return
     if deployment.maintenance_active():
         return
     t = claim()

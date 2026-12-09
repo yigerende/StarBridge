@@ -429,8 +429,8 @@
     },
     {
       "path": "src/platform/app.js",
-      "sha256": "f2363e26a3f7b384598c36b87b1bde3fa19657ad6fdafd0474820298eceba603",
-      "reason": "Unified native application and authenticated subscription-only proxy catalog adapter; original registration engine and proxy providers unchanged."
+      "sha256": "baec80e9b25339135da024fa9fb6a9bef476458b4678c63f8bdf8d33e8c0c526",
+      "reason": "Unified service admission and cancellation integration; original registration engine unchanged."
     },
     {
       "path": "src/platform/customer-center.js",
@@ -452,7 +452,8 @@
     },
     {
       "path": "src/platform/orders.js",
-      "sha256": "a2e954022129a5687bc6623e825998aed92809e774514f14718d288dc8178fc6"
+      "sha256": "fab498b176b4ce42d599b9afd46d7228923ee0f309a858d43c2eb88fcd74791f",
+      "reason": "Unified service admission and cancellation integration; original registration engine unchanged."
     },
     {
       "path": "src/platform/partners.js",
@@ -546,8 +547,8 @@
     },
     {
       "path": "docker/worker.js",
-      "sha256": "7ae98edd9ccb66c024a1e96b5bf9ee880aed3cec6ab6c0f3670aaf9f53e507ca",
-      "reason": "Unified native UI and deployment lifecycle adapter; engine core unchanged"
+      "sha256": "6f90a6f836157be17a88f7f062ba5a3aa9b19bcf446af79ac6a12dfc1d35193a",
+      "reason": "Unified service admission and cancellation integration; original registration engine unchanged."
     },
     {
       "path": "web/src/api.ts",

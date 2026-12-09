@@ -6,6 +6,7 @@
 卡片经 PTY（/dev/tty）喂入；cs_live stderr 的结构化事件流逐行解析成 payment_trace。
 """
 from __future__ import annotations
+from . import service_execution
 
 import json
 import logging
@@ -201,7 +202,7 @@ def create_checkout(*, session, country, plan, proxy_url, checkout_type='hosted'
             args += ['--timezone', timezone]
         flags = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
         try:
-            completed = subprocess.run(args, input=session_json.encode('utf-8'), stdout=subprocess.PIPE,
+            completed = service_execution.run(args, input=session_json.encode('utf-8'), stdout=subprocess.PIPE,
                                        stderr=subprocess.PIPE, cwd=str(work), timeout=timeout_sec, creationflags=flags)
         except subprocess.TimeoutExpired as exc:
             diagnostic.response(0)
@@ -269,7 +270,7 @@ def pay(order_id: str, *, session, card, billing, country, plan, proxy_url,
 
     stdout_buf: list[str] = []
     try:
-        proc = subprocess.Popen(args, stdin=slave, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        proc = service_execution.popen(args, stdin=slave, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                 cwd=str(work), preexec_fn=_preexec, close_fds=True)
     except OSError as exc:
         os.close(master); os.close(slave)

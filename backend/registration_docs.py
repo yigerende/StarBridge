@@ -110,7 +110,7 @@ def document():
         if category!='securitySchemes':
             result['components'].setdefault(category,{}).update({'Registration'+name:adapt(value) for name,value in values.items()})
     result['tags'].extend({**tag,'name':'注册 · '+tag['name']} for tag in registration['tags'])
-    result['info'].update(title='星桥用户开放 API',description='使用同一个 API 密钥接入注册与账号交付、订阅办理、代退办理及积分钱包。先查询服务与报价，提交后保存订单编号并查询办理结果。密钥只能访问所属账户的数据，可用功能见 GET /api/v1/me 的 features。')
+    result['info'].update(title='星桥用户开放 API',description='使用同一个 API 密钥接入注册与账号交付、订阅办理、代退办理及积分钱包。先查询服务与报价，提交后保存订单编号并查询办理结果。密钥只能访问所属账户的数据，可用功能见 GET /api/v1/me 的 features。业务关闭时，相关新提交返回 HTTP 503；已结束订单仍可查询，未结算的冻结服务费会释放。恢复开放后请用新的请求标识提交。')
     result['x-guides'].append({'id':'registration','title':'注册与账号交付','create':'registration_create_order','detail':'registration_get_order','example':'standard','steps':[
         '查询注册服务与价格、可选注册地区，并核对统一钱包的可用积分。',
         '提交 quantity、need_oauth 和可选 registration_region，保存 Idempotency-Key 与响应订单 id。新订单返回 HTTP 202，幂等重放返回 200。',

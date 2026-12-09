@@ -29,6 +29,7 @@ function buildPlatform({
     trustProxy: false,
   });
   if (process.env.XUFU_INTEGRATION === "1") require("../../integration/access").registerAccess(app);
+  if (process.env.XUFU_INTEGRATION === '1') require('../../integration/service-controls').installAccess(app,db);
   registerRisk(app, db);
   app.addHook("onRequest", async (r, reply) => {
     // Check the decoded path used by routing, including encoded asset names.

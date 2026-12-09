@@ -139,6 +139,8 @@ async def create_order(request: Request):
             and isinstance(card.get('cvc'), str) and card['cvc'].isdigit() and 3 <= len(card['cvc']) <= 4,
             '请提供有效的银行卡信息')
     with db.transaction() as q:
+        from .service_controls import admission
+        admission('subscription', q)
         product = q.one('SELECT id,name,fee,enabled FROM products WHERE id=$1', product_id)
         require(product and product['enabled'], '套餐不存在或已下架', 404)
         rh = order_hash(q, request, digest(json.dumps([workflow, product_id, country, seats], ensure_ascii=False)))
@@ -185,6 +187,8 @@ async def create_order(request: Request):
 
 
 def claim_subscription():
+    from .service_controls import enabled
+    if not enabled('subscription'): return None
     cfg = config('payment')
     sched = config('scheduler')
     workflows = order_workflows()

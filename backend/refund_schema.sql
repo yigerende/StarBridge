@@ -225,3 +225,17 @@ FROM first_failure e ON CONFLICT(email) DO NOTHING;
 END IF;
 END $account_limits$;
 ALTER TABLE refund_account_restrictions ADD COLUMN IF NOT EXISTS failure_count INTEGER NOT NULL DEFAULT 0;
+
+-- Operational switches are separate from menu visibility.
+CREATE TABLE IF NOT EXISTS service_controls (
+ business text PRIMARY KEY CHECK (business IN ('registration','subscription','refund')),
+ enabled boolean NOT NULL DEFAULT true,
+ stopping boolean NOT NULL DEFAULT false,
+ updated_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE service_controls ADD COLUMN IF NOT EXISTS last_closed_at timestamptz;
+INSERT INTO service_controls(business) VALUES ('registration'),('subscription'),('refund') ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS service_stops (
+ business text NOT NULL, order_id text NOT NULL, stopped_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(business,order_id)
+);

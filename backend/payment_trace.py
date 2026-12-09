@@ -288,6 +288,8 @@ def request(kind):
     if not ctx or kind not in REQUEST_PHASES:
         yield observation
         return
+    from .service_controls import check_order
+    check_order(ctx['order_id'])
     counts = ctx['attempts']
     counts[kind] = counts.get(kind, 0) + 1
     observation.diagnostics['request_attempt'] = counts[kind]

@@ -83,6 +83,7 @@ class Orders {
     const hash = digest(JSON.stringify({ quantity, need_oauth: oauth,
       ...(region === "random" ? {} : { registration_region: region }) }));
     return this.db.tx(async (q) => {
+      if (process.env.XUFU_INTEGRATION === '1') await require('../../integration/service-controls').admission(q);
       const u = (
         await lockMember(q, user.id, '*')
       ).rows[0];

@@ -6,6 +6,7 @@
 - 共享 bin/post-payment.exe Go 二进制与 subscription_followups 表（按 flow 区分）
 """
 from __future__ import annotations
+from . import service_execution
 
 from contextlib import contextmanager
 from copy import deepcopy
@@ -317,7 +318,7 @@ def execute(cp, save, *, operation='finish'):
                    'skip_renewal_refresh': cp.get('refresh_before_renewal', True) is False,
                    'refresh_interval_seconds': float(cp.get('refresh_interval_seconds') or 0)}
         flags = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
-        process = subprocess.Popen([str(executable)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        process = service_execution.popen([str(executable)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                    stderr=subprocess.DEVNULL, cwd=ROOT, creationflags=flags)
         messages = Queue()
         def read():

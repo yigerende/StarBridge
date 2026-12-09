@@ -177,6 +177,8 @@ async def create_order(request: Request):
         )
 
     with db.transaction() as q:
+        from .service_controls import admission
+        admission('subscription', q)
         q.execute("SELECT value FROM settings WHERE key='regions' FOR SHARE")
         product = q.one('SELECT id,name,fee,enabled FROM products WHERE id=$1', product_id)
         require(product and product['enabled'], '套餐不存在或已下架', 404)
@@ -250,6 +252,8 @@ async def create_order(request: Request):
 
 
 def claim_subscription():
+    from .service_controls import enabled
+    if not enabled('subscription'): return None
     cfg = config('payment')
     sched = config('scheduler')
     workflows = order_workflows()

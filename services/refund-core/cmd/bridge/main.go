@@ -191,7 +191,7 @@ func main() {
 	}
 	p := refundworker.DefaultRunner()
 	go recoverChildProxies(ctx, s, p)
-	worker := refundworker.Worker{DB: s, Runner: p}
+	worker := refundworker.Worker{DB: s, Runner: serviceRunner{ProtocolRunner: p, db: s}}
 	done := make(chan struct{})
 	go func() { defer close(done); worker.Run(ctx) }()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")

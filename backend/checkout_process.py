@@ -1,3 +1,4 @@
+from . import service_execution
 """Bounded private checkout IPC; credential frames never become result/log data."""
 import json
 import os
@@ -15,7 +16,7 @@ DIAGNOSTIC_LIMIT = 256 * 1024
 
 def run(args, session_json, *, cwd, environment, timeout, save):
     flags = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
-    process = subprocess.Popen([*args, '--credential-checkpoints'], stdin=subprocess.PIPE,
+    process = service_execution.popen([*args, '--credential-checkpoints'], stdin=subprocess.PIPE,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=cwd,
                                creationflags=flags, env=environment)
     messages = Queue(maxsize=8)

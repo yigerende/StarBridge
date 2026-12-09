@@ -92,6 +92,8 @@ async def create_task(request:Request):
     enforce(request,'order','order_per_minute')
     c,expiry=credentials(s,info);enc=encrypt(json.dumps(c));ah=digest(info['account_id'])
     with db.transaction() as q:
+        from .service_controls import admission
+        admission('subscription', q)
         q.execute('SELECT pg_advisory_xact_lock(1886002)')
         api_request=hasattr(request.state,'customer_hash')
         if api_request:
@@ -109,6 +111,7 @@ async def create_task(request:Request):
             require(previous['user_id']==user['id'],'该账号已有未结束的续费申请',409)
             id=previous['id'];status=previous['status']
             if status=='review':
+                require(not q.scalar("SELECT EXISTS(SELECT 1 FROM service_stops WHERE business='subscription' AND order_id=$1)",id),'该续费任务已停止，请联系管理员处理原记录',409)
                 # cancel_started is a permanent write fence and must survive fresh authorization.
                 q.execute("UPDATE renewal_tasks SET credentials_enc=$2,credentials_expires_at=$3,status='queued',checks=0,next_at=now(),updated_at=now(),message='已更新授权，等待继续核实。' WHERE id=$1",id,enc,expiry)
                 status='queued';q.execute("INSERT INTO renewal_events(task_id,status,message) VALUES($1,'queued','已更新授权，等待继续核实。')",id)
@@ -192,6 +195,8 @@ class RenewalSession:
 
 
 def claim():
+    from .service_controls import enabled
+    if not enabled('subscription'): return None
     with db.transaction() as q:
         q.execute('SELECT pg_advisory_xact_lock(1886004)');cfg=config('payment',q)
         if q.scalar('SELECT count(*) FROM renewal_tasks WHERE lease_until>now()')>=cfg['max_parallel']:return None
@@ -202,7 +207,14 @@ def claim():
         row.update(lease_token=token,checks=row['checks']+1);return row
 
 
+from .payment_trace import order_run
+
+
+@order_run
 def run_task(job,client_factory=proxy_client):
+    from .service_controls import check_order
+    try: check_order(job['id'])
+    except BusinessError: return
     id=job['id'];token=job['lease_token'];cfg=config('payment');state='checking';message='正在核实续费设置，稍后自动更新。';lease=None
     try:
         if not job['credentials_enc'] or job['credentials_expires_at']<=now():raise ProviderError('invalid_session')

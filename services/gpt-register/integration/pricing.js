@@ -41,7 +41,8 @@ async function catalog(db, memberId) {
   return db.tx(async q => {
     await lockMember(q, memberId, 'id', true);
     const settings = (await q.query('SELECT value FROM platform_settings WHERE id=1 FOR SHARE')).rows[0].value;
-    return { orders_open: settings.orders_open, max_quantity: settings.max_quantity, currency: 'points',
+    const control = (await q.query("SELECT enabled FROM service_controls WHERE business='registration'")).rows[0];
+    return { orders_open: settings.orders_open && control?.enabled === true, max_quantity: settings.max_quantity, currency: 'points',
       ...await prices(q, memberId, settings) };
   });
 }

@@ -34,6 +34,11 @@ async function main() {
   let queue;
   const app = buildApp({ cwd, configPath, deferBootMaintenance: true, sessionProxy,
     onRunCancel: runId => queue.cancelEngineRun(runId) });
+  if (process.env.XUFU_INTEGRATION === '1') {
+    const controls = require('../integration/service-controls');
+    controls.installWorker(db, app.services.runManager);
+    controls.installAccess(app, db);
+  }
   const pendingWrites = new Set();
   app.addHook("onRequest", async (r, reply) => {
     if (r.url === "/healthz" && r.method === "GET") return;

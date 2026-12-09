@@ -287,6 +287,9 @@ func (s *Store) CreateRefunds(ctx context.Context, uid, key string, accounts []r
 		return nil, false, err
 	}
 	defer tx.Rollback(ctx)
+	if err = refundAdmission(ctx, tx); err != nil {
+		return nil, false, err
+	}
 	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(718374024)"); err != nil {
 		return nil, false, err
 	}

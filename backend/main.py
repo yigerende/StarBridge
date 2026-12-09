@@ -16,7 +16,7 @@ from .common import *
 from .seed import seed
 from .runtime import worker_mode
 from . import login_slider, customer_api, admin_orders, order_updates, invitations, email_auth, features, custom_menus, branding, regions, country_pool, price_reference
-from . import deployment
+from . import deployment, service_controls
 from . import subscription_recovery, checkout_diagnostics
 from . import refunds, support, activity, refund_mothers, refund_resource_recovery, finance_reports, public_metrics, proxy_recovery, refund_account_limits
 from .request_origin import configured_origin, origin_allowed
@@ -51,10 +51,10 @@ def maintenance():
 
 def worker_loop(stop):
     executor=ThreadPoolExecutor(max_workers=30,thread_name_prefix='starbridge-worker')
-    sync_jobs=set();price_jobs=set();proxy_jobs=set();renewal_jobs=set();subscription_jobs=set();cslive_go_jobs=set();cslive_full_jobs=set();recovery_jobs=set();mother_jobs=set();resource_jobs=set();proxy_recovery_jobs=set();last_maintenance=0;last_price_tick=0
+    control_jobs=set();sync_jobs=set();price_jobs=set();proxy_jobs=set();renewal_jobs=set();subscription_jobs=set();cslive_go_jobs=set();cslive_full_jobs=set();recovery_jobs=set();mother_jobs=set();resource_jobs=set();proxy_recovery_jobs=set();last_maintenance=0;last_price_tick=0
     try:
         while not stop.wait(1):
-            for group in (sync_jobs,price_jobs,proxy_jobs,renewal_jobs,subscription_jobs,cslive_go_jobs,cslive_full_jobs,recovery_jobs,mother_jobs,resource_jobs,proxy_recovery_jobs):
+            for group in (control_jobs,sync_jobs,price_jobs,proxy_jobs,renewal_jobs,subscription_jobs,cslive_go_jobs,cslive_full_jobs,recovery_jobs,mother_jobs,resource_jobs,proxy_recovery_jobs):
                 for future in list(group):
                     if future.done():
                         try:future.result()
@@ -71,8 +71,9 @@ def worker_loop(stop):
                     if not mother_jobs and not deployment.maintenance_active():mother_jobs.add(executor.submit(refund_mothers.refresh_due))
                 if len(proxy_recovery_jobs)<2:proxy_recovery_jobs.add(executor.submit(proxy_recovery.tick))
                 if len(proxy_jobs)<2:proxy_jobs.add(executor.submit(proxies.run_check))
+                if not control_jobs:control_jobs.add(executor.submit(service_controls.recover_stops))
                 if not resource_jobs:resource_jobs.add(executor.submit(refund_resource_recovery.tick))
-                if worker_mode()=='all':
+                if worker_mode()=='all' and service_controls.enabled('subscription'):
                     if not recovery_jobs:recovery_jobs.add(executor.submit(subscription_recovery.tick))
                     if len(renewal_jobs)<20:
                         job=renewals.claim()
@@ -150,6 +151,7 @@ async def security(request:Request,call_next):
         require(not size or size.isdigit() and int(size)<=1048576,'请求内容过大',413)
         if not request.url.path.startswith(('/health/', '/assets/')):
             await run_in_threadpool(bounded_call,check_source,request)
+        await run_in_threadpool(service_controls.check_request,request)
         result=await call_next(request)
     except BusinessError as e:result=await business_error(request,e)
     except db.DatabaseBusyError:result=response({'error':'请求较多，请稍后重试'},503)
@@ -206,6 +208,9 @@ def openapi_document(request:Request):
     require(features.allowed('docs'),'接口文档暂未开放',403)
     from .registration_docs import document
     return document()
+
+
+app.include_router(service_controls.router)
 
 
 @app.api_route('/{path:path}',methods=['GET','HEAD','POST','PUT','PATCH','DELETE','OPTIONS'],include_in_schema=False)
